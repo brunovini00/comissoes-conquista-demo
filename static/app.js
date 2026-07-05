@@ -29,6 +29,24 @@ const pixMasks = {
   copia: { placeholder: "Copia e cola PIX", mask: (value) => value.trim() },
 };
 
+const staticDemoMode = !["localhost", "127.0.0.1"].includes(window.location.hostname);
+const demoDb = {
+  partners: [
+    { id: 1, name: "B H pramiu conorcios", cnpj: "60.415.638/0001-15", cnpj_digits: "60415638000115", provider: "B H pramiu conorcios", pix_type: "cnpj", pix: "60.415.638/0001-15", availability: "ativo", aliases: "bruno bh pramiu consorcios" },
+    { id: 2, name: "BEATRIZ SANTANA SILVA", cnpj: "64.946.639/0001-47", cnpj_digits: "64946639000147", provider: "64.946.639 BEATRIZ SANTANA SILVA", pix_type: "cnpj", pix: "64.946.639/0001-47", availability: "ativo", aliases: "beatriz bruno santana" },
+    { id: 3, name: "Bruno Vincius de Oliveira", cnpj: "11.111.111/1111-11", cnpj_digits: "11111111111111", provider: "Bruno Vincius de Oliveira", pix_type: "cnpj", pix: "11.111.111/1111-11", availability: "ativo", aliases: "bruno vinicius oliveira" },
+    { id: 4, name: "Supucaia Empreendimentos", cnpj: "45.120.780/0001-50", cnpj_digits: "45120780000150", provider: "Supucaia Empreendimentos LTDA", pix_type: "email", pix: "financeiro@supucaia.com.br", availability: "ativo", aliases: "supucaia empreendimento" },
+  ],
+  payments: [
+    { id: 101, partner_id: 1, payment_type: "semanal", reference: "1s Junho", source_sheet: "1s Junho", nf_number: "427-1", nf_value: 6885, amount: 6885, payment_date: "2026-06-05", status: "concluido", notes: "Demo importada da planilha", attachments: [{ id: 501, original_name: "NF_BH_427-1.pdf", size: 220000 }] },
+    { id: 102, partner_id: 2, payment_type: "semanal", reference: "2s Junho", source_sheet: "2s Junho", nf_number: "1182", nf_value: 32400, amount: 32400, payment_date: "2026-06-12", status: "concluido", notes: "", attachments: [{ id: 502, original_name: "NF_BEATRIZ_1182.pdf", size: 310000 }] },
+    { id: 103, partner_id: 2, payment_type: "mensal", reference: "Junho", source_sheet: "Junho", nf_number: "1190", nf_value: 61570.8, amount: 61570.8, payment_date: "2026-06-30", status: "pendente", notes: "", attachments: [] },
+    { id: 104, partner_id: 3, payment_type: "semanal", reference: "4s Junho", source_sheet: "4s Junho", nf_number: "123123123123123", nf_value: 1231.23, amount: 1231.23, payment_date: "2026-06-30", status: "concluido", notes: "", attachments: [{ id: 503, original_name: "H_B-427-1.JPG", size: 1400000 }] },
+    { id: 105, partner_id: 4, payment_type: "semanal", reference: "1s Julho", source_sheet: "1s Julho", nf_number: "9001", nf_value: 9850, amount: 9850, payment_date: "2026-07-03", status: "pendente", notes: "", attachments: [] },
+    { id: 106, partner_id: 4, payment_type: "mensal", reference: "Julho", source_sheet: "Julho", nf_number: "9002", nf_value: 14300, amount: 14300, payment_date: "2026-07-31", status: "pendente", notes: "", attachments: [] },
+  ],
+};
+
 function esc(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -107,7 +125,149 @@ function bindMaskedInputs(root = document) {
   });
 }
 
+function withPaymentPartner(payment) {
+  const partner = demoDb.partners.find((item) => item.id === payment.partner_id) || {};
+  return {
+    ...payment,
+    partner_name: partner.name || payment.partner_name,
+    partner_cnpj: partner.cnpj || payment.partner_cnpj,
+  };
+}
+
+function partnerStats(partner) {
+  const payments = demoDb.payments.filter((payment) => payment.partner_id === partner.id);
+  return {
+    ...partner,
+    payments_count: payments.length,
+    total_paid: payments.filter((payment) => payment.status === "concluido").reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
+    total_amount: payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
+  };
+}
+
+function filterDemoPartners(searchParams) {
+  const term = normalizeSearch(searchParams.get("q") || "");
+  const digits = String(searchParams.get("q") || "").replace(/\D/g, "");
+  const availability = searchParams.get("availability");
+  return demoDb.partners
+    .filter((partner) => !availability || partner.availability === availability)
+    .filter((partner) => {
+      if (!term && !digits) return true;
+      const text = normalizeSearch(`${partner.name} ${partner.cnpj} ${partner.provider} ${partner.aliases}`);
+      const cnpjDigits = String(partner.cnpj_digits || partner.cnpj || "").replace(/\D/g, "");
+      return text.includes(term) || (digits && cnpjDigits.includes(digits));
+    })
+    .map(partnerStats);
+}
+
+function buildWeekTabs() {
+  const labels = new Map();
+  demoDb.payments.forEach((payment) => {
+    if (!payment.payment_date) return;
+    const date = new Date(`${payment.payment_date}T12:00:00`);
+    const monthName = date.toLocaleDateString("pt-BR", { month: "long" });
+    const week = Math.ceil(date.getDate() / 7);
+    const label = `${week}s ${monthName.charAt(0).toUpperCase()}${monthName.slice(1)}`;
+    const current = labels.get(label) || { label, count: 0, total: 0, payment_date: payment.payment_date };
+    current.count += 1;
+    current.total += Number(payment.amount || 0);
+    labels.set(label, current);
+  });
+  return [...labels.values()].sort((a, b) => a.payment_date.localeCompare(b.payment_date));
+}
+
+async function demoApi(path, options = {}) {
+  const url = new URL(path, window.location.origin);
+  const method = String(options.method || "GET").toUpperCase();
+  const body = options.body ? JSON.parse(options.body) : {};
+
+  if (url.pathname === "/api/summary") {
+    const total = demoDb.payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const paid = demoDb.payments.filter((payment) => payment.status === "concluido").reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    return {
+      summary: {
+        partners: demoDb.partners.length,
+        total_amount: total,
+        paid_amount: paid,
+        open_amount: total - paid,
+        weekly_amount: demoDb.payments.filter((payment) => payment.payment_type === "semanal").reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
+        monthly_amount: demoDb.payments.filter((payment) => payment.payment_type === "mensal").reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
+      },
+      recent: [...demoDb.payments].sort((a, b) => b.payment_date.localeCompare(a.payment_date)).slice(0, 6).map(withPaymentPartner),
+    };
+  }
+
+  if (url.pathname === "/api/week-tabs") return { tabs: buildWeekTabs() };
+  if (url.pathname === "/api/payments" && method === "GET") return { payments: demoDb.payments.map(withPaymentPartner) };
+  if (url.pathname === "/api/payments" && method === "POST") {
+    const partner = demoDb.partners.find((item) => item.id === Number(body.partner_id));
+    const attachment = body.attachment?.name ? [{ id: Date.now() + 1, original_name: body.attachment.name, size: body.attachment.size || 0 }] : [];
+    demoDb.payments.push({
+      id: Date.now(),
+      partner_id: Number(body.partner_id),
+      payment_type: body.payment_type,
+      reference: body.reference,
+      source_sheet: body.reference,
+      nf_number: body.nf_number,
+      nf_value: Number(body.nf_value || 0),
+      amount: Number(body.amount || 0),
+      payment_date: body.payment_date,
+      status: body.status,
+      notes: body.notes,
+      attachments: attachment,
+      partner_name: partner?.name,
+      partner_cnpj: partner?.cnpj,
+    });
+    return { ok: true };
+  }
+
+  if (url.pathname === "/api/partners" && method === "GET") return { partners: filterDemoPartners(url.searchParams) };
+  if (url.pathname === "/api/partners" && method === "POST") {
+    const partner = { id: Date.now(), aliases: body.name, ...body, cnpj_digits: String(body.cnpj || "").replace(/\D/g, "") };
+    demoDb.partners.push(partner);
+    return { partner: partnerStats(partner) };
+  }
+
+  const partnerMatch = url.pathname.match(/^\/api\/partners\/(\d+)$/);
+  if (partnerMatch) {
+    const id = Number(partnerMatch[1]);
+    const partnerIndex = demoDb.partners.findIndex((partner) => partner.id === id);
+    if (partnerIndex < 0) throw new Error("Parceiro nao encontrado.");
+    if (method === "DELETE") {
+      demoDb.partners.splice(partnerIndex, 1);
+      demoDb.payments = demoDb.payments.filter((payment) => payment.partner_id !== id);
+      return { ok: true };
+    }
+    if (method === "PUT") {
+      demoDb.partners[partnerIndex] = { ...demoDb.partners[partnerIndex], ...body, cnpj_digits: String(body.cnpj || "").replace(/\D/g, "") };
+      return { partner: partnerStats(demoDb.partners[partnerIndex]) };
+    }
+    const partner = partnerStats(demoDb.partners[partnerIndex]);
+    const payments = demoDb.payments.filter((payment) => payment.partner_id === id).map(withPaymentPartner);
+    return { partner, payments, attachments: payments.flatMap((payment) => payment.attachments || []) };
+  }
+
+  const paymentMatch = url.pathname.match(/^\/api\/payments\/(\d+)$/);
+  if (paymentMatch && method === "PUT") {
+    const index = demoDb.payments.findIndex((payment) => payment.id === Number(paymentMatch[1]));
+    if (index < 0) throw new Error("Pagamento nao encontrado.");
+    demoDb.payments[index] = { ...demoDb.payments[index], ...body, nf_value: Number(body.nf_value || 0), amount: Number(body.amount || 0) };
+    return { payment: withPaymentPartner(demoDb.payments[index]) };
+  }
+
+  const attachmentMatch = url.pathname.match(/^\/api\/attachments\/(\d+)$/);
+  if (attachmentMatch && method === "DELETE") {
+    const id = Number(attachmentMatch[1]);
+    demoDb.payments.forEach((payment) => {
+      payment.attachments = (payment.attachments || []).filter((file) => file.id !== id);
+    });
+    return { ok: true };
+  }
+
+  throw new Error("Recurso indisponivel na versao demo.");
+}
+
 async function api(path, options = {}) {
+  if (staticDemoMode) return demoApi(path, options);
   const response = await fetch(path, {
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
