@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Conquista | Controle de Comissionamento</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="/static/logo-conquista-white.png" alt="Conquista Corretora">
+    </div>
+    <nav>
+      <button class="nav active" data-view="dashboard">Visão geral</button>
+      <button class="nav" data-view="lancamento">Novo lançamento</button>
+      <button class="nav" data-view="parceiros">Parceiros</button>
+      <button class="nav" data-view="pagamentos">Pagamentos</button>
+    </nav>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Controle local</p>
+        <h1>Comissões Conquista</h1>
+      </div>
+      <div class="searchbox">
+        <input id="globalSearch" type="search" placeholder="Pesquisar nome, CNPJ, NF ou referência">
+      </div>
+      <button type="button" class="theme-toggle" id="themeToggle">Modo escuro</button>
+    </header>
+
+    <section id="dashboard" class="view active">
+      <div class="metrics">
+        <article><span>Parceiros</span><strong id="mPartners">0</strong></article>
+        <article><span>Total lançado</span><strong id="mTotal">R$ 0,00</strong></article>
+        <article><span>Concluído</span><strong id="mPaid">R$ 0,00</strong></article>
+        <article><span>Em aberto</span><strong id="mOpen">R$ 0,00</strong></article>
+      </div>
+      <div class="grid two">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Lançamentos recentes</h2>
+            <button class="primary small" data-go="lancamento">Novo</button>
+          </div>
+          <div id="recentList" class="list"></div>
+        </section>
+        <section class="panel">
+          <h2>Resumo por rotina</h2>
+          <div class="split-stat"><span>Semanal</span><strong id="mWeekly">R$ 0,00</strong></div>
+          <div class="split-stat"><span>Mensal</span><strong id="mMonthly">R$ 0,00</strong></div>
+          <p class="hint">Os dados iniciais foram importados da planilha enviada. Novos anexos ficam salvos na pasta local de uploads.</p>
+        </section>
+      </div>
+    </section>
+
+    <section id="lancamento" class="view">
+      <form id="paymentForm" class="panel form-grid">
+        <div class="full">
+          <h2>Novo pagamento</h2>
+        </div>
+        <label class="full">
+          <span>Parceiro</span>
+          <input id="partnerSearch" type="search" placeholder="Digite nome ou CNPJ para buscar">
+          <div id="partnerSuggestions" class="suggestions"></div>
+        </label>
+        <div id="selectedPartner" class="selected full muted">Nenhum parceiro selecionado</div>
+        <button type="button" class="secondary full" id="togglePartner">Cadastrar novo parceiro</button>
+        <label><span>Rotina</span><select id="paymentType"><option value="semanal">Semanal</option><option value="mensal">Mensal</option></select></label>
+        <label><span>Referência</span><input id="reference" placeholder="Ex: 4s Junho ou Porto Junho"></label>
+        <label><span>Número da NF</span><input id="nfNumber" placeholder="Ex: 202600000000006" required></label>
+        <label><span>Valor da NF</span><input id="nfValue" data-money inputmode="decimal" placeholder="R$ 0,00"></label>
+        <label><span>Valor a pagar</span><input id="amount" data-money inputmode="decimal" placeholder="R$ 0,00" required></label>
+        <label><span>Data de pagamento</span><input id="paymentDate" type="date" required></label>
+        <label><span>Status</span><select id="status"><option value="pendente">Pendente</option><option value="concluido">Concluído</option></select></label>
+        <div class="full attachment-field">
+          <span>Anexar NF</span>
+          <label class="file-button" for="attachment">Selecionar arquivo</label>
+          <input id="attachment" type="file" accept=".pdf,.png,.jpg,.jpeg,.xml">
+          <div id="attachmentProgress" class="upload-progress hidden">
+            <div><span>Carregando anexo</span><strong id="attachmentPercent">0%</strong></div>
+            <progress id="attachmentBar" value="0" max="100"></progress>
+          </div>
+          <div id="attachmentPreview" class="attachment-preview hidden"></div>
+        </div>
+        <label class="full"><span>Observações</span><textarea id="notes" rows="3"></textarea></label>
+        <div class="actions full">
+          <button type="submit" class="primary">Salvar pagamento</button>
+          <span id="formMessage"></span>
+        </div>
+      </form>
+    </section>
+
+    <section id="parceiros" class="view">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Parceiros</h2>
+          <div class="toolbar">
+            <input id="partnerListSearch" type="search" placeholder="Filtrar parceiros">
+            <select id="partnerAvailabilityFilter" aria-label="Disponibilidade dos parceiros"><option value="ativo">Ativos</option><option value="inativo">Inativos</option><option value="">Todos</option></select>
+            <button type="button" class="secondary small" id="exportPartners">Exportar Excel</button>
+            <button type="button" class="primary small" id="createPartnerFromList">Novo parceiro</button>
+          </div>
+        </div>
+        <div id="partnerList" class="table-list"></div>
+      </section>
+    </section>
+
+    <section id="pagamentos" class="view">
+      <section class="panel">
+        <div class="panel-head stacked">
+          <div>
+            <h2>Pagamentos</h2>
+            <p id="periodLabel" class="hint period-label">Semana atual</p>
+          </div>
+          <div class="filters">
+            <div class="segmented" aria-label="Tipo de período">
+              <button type="button" class="segment active" data-period-mode="week">Semana</button>
+              <button type="button" class="segment" data-period-mode="month">Mês</button>
+              <button type="button" class="segment" data-period-mode="year">Ano</button>
+            </div>
+            <div class="period-nav">
+              <button type="button" class="secondary small" id="prevPeriod">Anterior</button>
+              <button type="button" class="secondary small" id="todayPeriod">Atual</button>
+              <button type="button" class="secondary small" id="nextPeriod">Próximo</button>
+            </div>
+            <select id="statusFilter"><option value="">Todos</option><option value="pendente">Pendentes</option><option value="concluido">Concluídos</option></select>
+          </div>
+        </div>
+        <div id="weekTabs" class="week-tabs" aria-label="Semanas"></div>
+        <div id="paymentTotal" class="period-total"></div>
+        <div id="paymentList" class="table-list"></div>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="partnerDialog">
+    <div class="dialog-head">
+      <h2 id="dialogTitle">Parceiro</h2>
+      <button id="closeDialog" class="icon">×</button>
+    </div>
+    <div id="partnerDetail"></div>
+  </dialog>
+
+  <dialog id="editDialog">
+    <div class="dialog-head">
+      <h2 id="editTitle">Editar</h2>
+      <button id="closeEditDialog" class="icon">×</button>
+    </div>
+    <form id="editForm" class="edit-form"></form>
+  </dialog>
+
+  <dialog id="confirmDialog" class="confirm-dialog">
+    <div class="dialog-head">
+      <h2 id="confirmTitle">Confirmar</h2>
+      <button id="closeConfirmDialog" class="icon">×</button>
+    </div>
+    <div class="confirm-body">
+      <p id="confirmText"></p>
+      <div class="actions">
+        <button type="button" class="secondary" id="cancelConfirm">Cancelar</button>
+        <button type="button" class="danger-action" id="acceptConfirm">Excluir</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

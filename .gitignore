@@ -1,0 +1,9 @@
+.agents/
+.git_broken_*/
+__pycache__/
+*.pyc
+
+# Dados locais e anexos podem conter informacoes reais de parceiros, pagamentos e NFs.
+data/*.sqlite3
+uploads/*
+

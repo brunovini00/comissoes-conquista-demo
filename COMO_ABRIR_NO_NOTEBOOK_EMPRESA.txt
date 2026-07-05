@@ -1,0 +1,123 @@
+COMO ABRIR O APP NO NOTEBOOK DA EMPRESA
+
+Cenario:
+- O Python ja esta instalado.
+- A pasta do app esta em:
+  C:\Users\heloi\OneDrive\Desktop\PROJETO HELOISA 1
+
+CAMINHO RECOMENDADO
+
+1. Abra o Prompt de Comando.
+
+   Pressione Windows + R, digite:
+   cmd
+
+   Depois pressione Enter.
+
+2. Copie e cole este comando:
+
+   cd /d "C:\Users\heloi\OneDrive\Desktop\PROJETO HELOISA 1"
+
+3. Depois rode:
+
+   python server.py
+
+SE APARECER "INSTALLING PYTHON..."
+
+Isso significa que o Windows encontrou o comando python, mas esta instalando/configurando o Python agora.
+
+1. Aguarde a instalacao terminar.
+2. Quando voltar para a linha de comando, rode novamente:
+
+   python server.py
+
+Se nao funcionar, tente:
+
+   py server.py
+
+SE FICAR TRAVADO EM "INSTALLING PYTHON..."
+
+1. Pressione Ctrl + C para cancelar.
+
+2. Feche o Prompt de Comando.
+
+3. Volte em:
+
+   Configuracoes > Aplicativos > Configuracoes avancadas de aplicativos > Aliases de execucao de aplicativo
+
+4. Desative todos estes itens, se aparecerem:
+
+   python.exe
+   python3.exe
+   pythonw.exe
+   py.exe
+   pyw.exe
+   pymanager.exe
+   pywmanager.exe
+
+5. Abra um novo Prompt de Comando e teste:
+
+   where python
+
+   Se aparecer algum caminho da Microsoft Store ou WindowsApps, os aliases ainda estao ativos.
+
+6. Teste tambem:
+
+   py --version
+
+7. Se aparecer uma versao do Python, rode:
+
+   py server.py
+
+8. Se continuar tentando instalar ou ficar travado, nao use esse instalador automatico.
+   Instale o Python pelo instalador completo do site oficial, se a empresa permitir:
+
+   https://www.python.org/downloads/
+
+   Marque a opcao:
+
+   Add Python to PATH
+
+9. Abra um novo Prompt de Comando e teste:
+
+   python --version
+
+10. Se aparecer a versao, rode novamente:
+
+   cd /d "C:\Users\heloi\OneDrive\Desktop\PROJETO HELOISA 1"
+   python server.py
+
+Se a empresa bloquear a instalacao do Python, sera necessario pedir para o TI liberar o Python
+ou instalar o Python no notebook.
+
+4. Deixe essa janela preta aberta.
+
+5. Abra o navegador e acesse:
+
+   http://127.0.0.1:8787/
+
+SE O COMANDO CD NAO FUNCIONAR
+
+1. Abra a pasta PROJETO HELOISA 1 no Explorador de Arquivos.
+2. Clique na barra de endereco da janela.
+3. Copie o caminho completo que aparecer.
+4. No Prompt de Comando, digite:
+
+   cd /d "COLE_AQUI_O_CAMINHO_COPIADO"
+
+5. Depois rode:
+
+   python server.py
+
+IMPORTANTE
+
+Nao apague estes itens:
+
+- data\comissoes.sqlite3
+- uploads\
+
+Eles guardam o banco de dados e os anexos.
+
+Para fechar o app:
+- Feche o navegador.
+- Na janela do Prompt de Comando, pressione Ctrl + C.
