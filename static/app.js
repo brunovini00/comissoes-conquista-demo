@@ -47,6 +47,23 @@ const demoDb = {
   ],
 };
 
+if (staticDemoMode) {
+  try {
+    const savedDemo = JSON.parse(localStorage.getItem("conquista-demo-db") || "null");
+    if (savedDemo?.partners?.length && savedDemo?.payments?.length) {
+      demoDb.partners = savedDemo.partners;
+      demoDb.payments = savedDemo.payments;
+    }
+  } catch (error) {
+    localStorage.removeItem("conquista-demo-db");
+  }
+}
+
+function persistDemoDb() {
+  if (!staticDemoMode) return;
+  localStorage.setItem("conquista-demo-db", JSON.stringify(demoDb));
+}
+
 function esc(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -167,10 +184,11 @@ function buildWeekTabs() {
     const monthName = date.toLocaleDateString("pt-BR", { month: "long" });
     const week = Math.ceil(date.getDate() / 7);
     const label = `${week}s ${monthName.charAt(0).toUpperCase()}${monthName.slice(1)}`;
-    const current = labels.get(label) || { label, count: 0, total: 0, payment_date: payment.payment_date };
+    const key = paymentWeekKey(payment);
+    const current = labels.get(key) || { key, label, count: 0, total: 0, payment_date: payment.payment_date };
     current.count += 1;
     current.total += Number(payment.amount || 0);
-    labels.set(label, current);
+    labels.set(key, current);
   });
   return [...labels.values()].sort((a, b) => a.payment_date.localeCompare(b.payment_date));
 }
@@ -181,23 +199,34 @@ async function demoApi(path, options = {}) {
   const body = options.body ? JSON.parse(options.body) : {};
 
   if (url.pathname === "/api/summary") {
-    const total = demoDb.payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-    const paid = demoDb.payments.filter((payment) => payment.status === "concluido").reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const term = normalizeSearch(url.searchParams.get("q") || "");
+    const payments = term ? demoDb.payments.map(withPaymentPartner).filter((payment) => paymentMatchesSearch(payment, term)) : demoDb.payments.map(withPaymentPartner);
+    const partnerIds = new Set(payments.map((payment) => payment.partner_id));
+    const total = payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const paid = payments.filter((payment) => payment.status === "concluido").reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
     return {
       summary: {
-        partners: demoDb.partners.length,
+        partners: term ? partnerIds.size : demoDb.partners.length,
         total_amount: total,
         paid_amount: paid,
         open_amount: total - paid,
-        weekly_amount: demoDb.payments.filter((payment) => payment.payment_type === "semanal").reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
-        monthly_amount: demoDb.payments.filter((payment) => payment.payment_type === "mensal").reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
+        weekly_amount: payments.filter((payment) => payment.payment_type === "semanal").reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
+        monthly_amount: payments.filter((payment) => payment.payment_type === "mensal").reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
       },
-      recent: [...demoDb.payments].sort((a, b) => b.payment_date.localeCompare(a.payment_date)).slice(0, 6).map(withPaymentPartner),
+      recent: [...payments].sort((a, b) => b.payment_date.localeCompare(a.payment_date)).slice(0, 6),
     };
   }
 
   if (url.pathname === "/api/week-tabs") return { tabs: buildWeekTabs() };
-  if (url.pathname === "/api/payments" && method === "GET") return { payments: demoDb.payments.map(withPaymentPartner) };
+  if (url.pathname === "/api/payments" && method === "GET") {
+    const term = normalizeSearch(url.searchParams.get("q") || "");
+    const status = url.searchParams.get("status") || "";
+    const payments = demoDb.payments
+      .map(withPaymentPartner)
+      .filter((payment) => !term || paymentMatchesSearch(payment, term))
+      .filter((payment) => !status || payment.status === status);
+    return { payments };
+  }
   if (url.pathname === "/api/payments" && method === "POST") {
     const partner = demoDb.partners.find((item) => item.id === Number(body.partner_id));
     const attachment = body.attachment?.name ? [{ id: Date.now() + 1, original_name: body.attachment.name, size: body.attachment.size || 0 }] : [];
@@ -217,6 +246,7 @@ async function demoApi(path, options = {}) {
       partner_name: partner?.name,
       partner_cnpj: partner?.cnpj,
     });
+    persistDemoDb();
     return { ok: true };
   }
 
@@ -224,6 +254,7 @@ async function demoApi(path, options = {}) {
   if (url.pathname === "/api/partners" && method === "POST") {
     const partner = { id: Date.now(), aliases: body.name, ...body, cnpj_digits: String(body.cnpj || "").replace(/\D/g, "") };
     demoDb.partners.push(partner);
+    persistDemoDb();
     return { partner: partnerStats(partner) };
   }
 
@@ -235,10 +266,12 @@ async function demoApi(path, options = {}) {
     if (method === "DELETE") {
       demoDb.partners.splice(partnerIndex, 1);
       demoDb.payments = demoDb.payments.filter((payment) => payment.partner_id !== id);
+      persistDemoDb();
       return { ok: true };
     }
     if (method === "PUT") {
       demoDb.partners[partnerIndex] = { ...demoDb.partners[partnerIndex], ...body, cnpj_digits: String(body.cnpj || "").replace(/\D/g, "") };
+      persistDemoDb();
       return { partner: partnerStats(demoDb.partners[partnerIndex]) };
     }
     const partner = partnerStats(demoDb.partners[partnerIndex]);
@@ -251,6 +284,7 @@ async function demoApi(path, options = {}) {
     const index = demoDb.payments.findIndex((payment) => payment.id === Number(paymentMatch[1]));
     if (index < 0) throw new Error("Pagamento nao encontrado.");
     demoDb.payments[index] = { ...demoDb.payments[index], ...body, nf_value: Number(body.nf_value || 0), amount: Number(body.amount || 0) };
+    persistDemoDb();
     return { payment: withPaymentPartner(demoDb.payments[index]) };
   }
 
@@ -260,6 +294,7 @@ async function demoApi(path, options = {}) {
     demoDb.payments.forEach((payment) => {
       payment.attachments = (payment.attachments || []).filter((file) => file.id !== id);
     });
+    persistDemoDb();
     return { ok: true };
   }
 
@@ -398,6 +433,24 @@ function inCurrentPeriod(payment) {
   return date >= start && date <= end;
 }
 
+function paymentMatchesSearch(payment, forcedTerm = "") {
+  const term = forcedTerm || normalizeSearch(state.search);
+  if (!term) return true;
+  const source = [
+    payment.partner_name,
+    payment.partner_cnpj,
+    payment.nf_number,
+    payment.reference,
+    payment.source_sheet,
+    payment.payment_type,
+    payment.status,
+  ].join(" ");
+  const text = normalizeSearch(source);
+  const digits = String(state.search || forcedTerm || "").replace(/\D/g, "");
+  const cnpjDigits = String(payment.partner_cnpj || "").replace(/\D/g, "");
+  return text.includes(term) || (digits && cnpjDigits.includes(digits));
+}
+
 function paymentWeekKey(payment) {
   const date = dateFromPayment(payment);
   if (!date) return "";
@@ -425,14 +478,17 @@ function setView(id) {
 }
 
 async function loadSummary() {
-  const { summary, recent } = await api("/api/summary");
+  const params = new URLSearchParams();
+  if (state.search) params.set("q", state.search);
+  const { summary, recent } = await api(`/api/summary?${params}`);
+  const visibleRecent = recent.filter((item) => paymentMatchesSearch(item));
   $("#mPartners").textContent = summary.partners;
   $("#mTotal").textContent = money.format(summary.total_amount);
   $("#mPaid").textContent = money.format(summary.paid_amount);
   $("#mOpen").textContent = money.format(summary.open_amount);
   $("#mWeekly").textContent = money.format(summary.weekly_amount);
   $("#mMonthly").textContent = money.format(summary.monthly_amount);
-  $("#recentList").innerHTML = recent.map((item) => `
+  $("#recentList").innerHTML = visibleRecent.map((item) => `
     <div class="item">
       <div>
         <strong>${item.partner_name}</strong>
@@ -508,7 +564,10 @@ async function loadPayments() {
   if ($("#statusFilter").value) params.set("status", $("#statusFilter").value);
   const { payments } = await api(`/api/payments?${params}`);
   state.payments = payments;
-  const filtered = payments.filter(inCurrentPeriod);
+  const hasSearch = Boolean(normalizeSearch(state.search));
+  const filtered = payments
+    .filter((payment) => paymentMatchesSearch(payment))
+    .filter((payment) => hasSearch ? true : inCurrentPeriod(payment));
   const total = filtered.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
   const scope = state.weekTab ? state.weekTabLabel : "período";
   $("#paymentTotal").innerHTML = `<span>${filtered.length} lançamento(s) em ${scope}</span><strong>${money.format(total)}</strong>`;
@@ -853,6 +912,7 @@ async function saveEdit(event) {
   $("#editMessage").textContent = "Salvando...";
   const kind = $("#editKind").value;
   const id = $("#editId")?.value;
+  let editedPaymentPartnerId = "";
   try {
     if (kind === "partner" || kind === "partner-create") {
       const payload = {
@@ -875,6 +935,7 @@ async function saveEdit(event) {
       }
     } else {
       const file = $("#editPaymentAttachment").files[0];
+      editedPaymentPartnerId = $("#editPaymentPartnerId").value;
       await api(`/api/payments/${id}`, {
         method: "PUT",
         body: JSON.stringify({
@@ -896,6 +957,9 @@ async function saveEdit(event) {
     $("#editDialog").close();
     state.weekTabsLoaded = false;
     state.partnerDetails.clear();
+    if (editedPaymentPartnerId && $("#partnerDialog").open) {
+      await openPartner(editedPaymentPartnerId);
+    }
     await refreshActiveView();
   } catch (error) {
     $("#editMessage").textContent = error.message;
