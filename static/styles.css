@@ -654,6 +654,27 @@ dialog::backdrop { background: rgba(0, 31, 50, .35); }
   gap: 14px;
   padding: 18px;
   background: #f8fbfd;
+  max-height: calc(100vh - 92px);
+  overflow: auto;
+}
+
+.edit-form .actions.full {
+  position: sticky;
+  bottom: -18px;
+  z-index: 4;
+  margin: 6px -18px -18px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  justify-content: flex-end;
+}
+
+.edit-form .actions.full .primary {
+  min-width: 180px;
+}
+
+.compact-attachment .file-button {
+  width: 100%;
 }
 
 .detail-grid, .partner-profile {
@@ -898,6 +919,28 @@ body.dark dialog::backdrop {
   background: rgba(0, 0, 0, .62);
 }
 
+@media (max-width: 1180px) {
+  body {
+    grid-template-columns: 220px 1fr;
+  }
+
+  main {
+    padding: 22px;
+  }
+
+  .row,
+  .partner-row,
+  .payment-line {
+    grid-template-columns: 1fr 110px 130px 110px auto;
+    gap: 10px;
+  }
+
+  dialog {
+    width: min(980px, calc(100vw - 24px));
+    max-height: calc(100vh - 24px);
+  }
+}
+
 @media (max-width: 900px) {
   body { grid-template-columns: 1fr; }
   .sidebar { position: static; padding: 16px; }
@@ -913,4 +956,23 @@ body.dark dialog::backdrop {
   .edit-form, .partner-summary { grid-template-columns: 1fr; }
   .row { grid-template-columns: 1fr; }
   .row-actions { justify-content: flex-start; }
+  dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
+  .dialog-head {
+    padding: 14px;
+  }
+  .edit-form {
+    max-height: calc(100vh - 76px);
+    padding: 14px;
+  }
+  .edit-form .actions.full {
+    margin: 4px -14px -14px;
+    padding: 12px 14px;
+    justify-content: stretch;
+  }
+  .edit-form .actions.full .primary {
+    width: 100%;
+  }
 }

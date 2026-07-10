@@ -889,12 +889,21 @@ function openEditPayment(id) {
     <label><span>Valor a pagar</span><input id="editPaymentAmount" data-money value="${esc(money.format(payment.amount || 0))}" inputmode="decimal"></label>
     <label><span>Data de pagamento</span><input id="editPaymentDate" type="date" value="${formatDateInput(payment.payment_date)}"></label>
     <label><span>Chave PIX</span><input id="editPaymentPix" value="${esc(payment.pix)}"></label>
-    <label class="full"><span>Anexar nova NF</span><input id="editPaymentAttachment" type="file" accept=".pdf,.png,.jpg,.jpeg,.xml"></label>
+    <div class="full attachment-field compact-attachment">
+      <span>Anexar nova NF</span>
+      <label class="file-button" for="editPaymentAttachment">Selecionar arquivo</label>
+      <input id="editPaymentAttachment" type="file" accept=".pdf,.png,.jpg,.jpeg,.xml">
+      <small id="editAttachmentName" class="muted">Nenhum arquivo selecionado</small>
+    </div>
     <label class="full"><span>Observações</span><textarea id="editPaymentNotes" rows="3">${esc(payment.notes)}</textarea></label>
-    <div class="actions full"><button class="primary" type="submit">Salvar alterações</button><span id="editMessage"></span></div>
+    <div class="actions full edit-actions"><button class="primary" type="submit">Salvar edição</button><span id="editMessage"></span></div>
   `;
   $("#editPaymentType").value = payment.payment_type || "semanal";
   $("#editPaymentStatus").value = payment.status || "pendente";
+  $("#editPaymentAttachment").addEventListener("change", (event) => {
+    const file = event.target.files[0];
+    $("#editAttachmentName").textContent = file ? file.name : "Nenhum arquivo selecionado";
+  });
   bindMoneyInputs($("#editForm"));
   $("#editDialog").showModal();
 }
